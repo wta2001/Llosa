@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Llosa — Branching Conversations</title>
+<style>
+  :root {
+    --bg:      #1a1918;
+    --side:    #161514;
+    --surf:    #242220;
+    --surf2:   #2e2c2a;
+    --border:  rgba(255,240,220,0.07);
+    --ghost:   #403c38;
+    --muted:   #6a6560;
+    --sub:     #9c9790;
+    --text:    #e0dbd5;
+    --orange:  #da7756;
+    --orange2: #e89070;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 64px 88px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(20px);
+    transition: opacity 0.38s ease, transform 0.38s ease;
+  }
+
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  .slide.exit {
+    opacity: 0;
+    transform: translateY(-20px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  /* nav */
+  .nav {
+    position: fixed;
+    bottom: 26px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 100;
+  }
+
+  .nav button {
+    background: var(--surf);
+    border: 1px solid var(--border);
+    color: var(--sub);
+    padding: 7px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+    transition: background 0.12s, color 0.12s;
+  }
+
+  .nav button:hover { background: var(--surf2); color: var(--text); }
+  .nav button:disabled { opacity: 0.25; cursor: default; }
+
+  .counter {
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 44px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* progress */
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: var(--orange);
+    transition: width 0.32s ease;
+    z-index: 100;
+    opacity: 0.7;
+  }
+
+  /* hint */
+  .hint {
+    position: fixed;
+    top: 18px; right: 22px;
+    font-size: 11px;
+    color: var(--ghost);
+    z-index: 100;
+  }
+
+  kbd {
+    font-size: 10px;
+    background: var(--surf);
+    border: 1px solid var(--surf2);
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: var(--muted);
+    font-family: inherit;
+  }
+
+  /* slide content */
+  .inner {
+    width: 100%;
+    max-width: 880px;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--orange);
+    opacity: 0.75;
+    margin-bottom: 18px;
+  }
+
+  h1 {
+    font-size: 54px;
+    font-weight: 700;
+    line-height: 1.08;
+    color: var(--text);
+    letter-spacing: -0.025em;
+  }
+
+  h2 {
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--text);
+    letter-spacing: -0.015em;
+    margin-bottom: 22px;
+  }
+
+  .subtitle {
+    font-size: 19px;
+    color: var(--sub);
+    margin-top: 18px;
+    line-height: 1.55;
+    max-width: 600px;
+  }
+
+  p {
+    font-size: 16px;
+    color: var(--sub);
+    line-height: 1.72;
+    margin-bottom: 14px;
+    max-width: 760px;
+  }
+
+  p strong { color: var(--text); font-weight: 600; }
+
+  .pull {
+    font-size: 21px;
+    color: var(--text);
+    line-height: 1.5;
+    max-width: 720px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  .pull em { color: var(--orange); font-style: normal; }
+
+  blockquote {
+    border-left: 2px solid var(--orange);
+    padding: 14px 20px;
+    margin: 0 0 16px;
+    max-width: 720px;
+    opacity: 0.85;
+  }
+
+  blockquote p {
+    font-size: 17px;
+    font-style: italic;
+    color: var(--text);
+    margin: 0 0 6px;
+    line-height: 1.6;
+  }
+
+  blockquote cite {
+    font-size: 12px;
+    color: var(--muted);
+    font-style: normal;
+    letter-spacing: 0.04em;
+  }
+
+  /* two-col */
+  .cols {
+    display: grid;
+    gap: 36px;
+    width: 100%;
+    align-items: start;
+  }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* cards */
+  .card {
+    background: var(--surf);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 22px;
+  }
+
+  .card-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--orange);
+    opacity: 0.7;
+    margin-bottom: 8px;
+  }
+
+  .card h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+
+  .card p { font-size: 13px; color: var(--sub); margin: 0; line-height: 1.6; }
+
+  /* bullet list */
+  ul.pts {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 760px;
+  }
+
+  ul.pts li {
+    display: flex;
+    gap: 14px;
+    font-size: 16px;
+    color: var(--sub);
+    line-height: 1.55;
+    align-items: flex-start;
+  }
+
+  ul.pts li strong { color: var(--text); }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--orange);
+    flex-shrink: 0;
+    margin-top: 8px;
+    opacity: 0.7;
+  }
+
+  /* technique label */
+  .technique {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(218,119,86,0.1);
+    color: var(--orange);
+    border: 1px solid rgba(218,119,86,0.2);
+    margin-bottom: 6px;
+    letter-spacing: 0.03em;
+  }
+
+  /* divider */
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+
+  code {
+    font-family: 'SF Mono', ui-monospace, monospace;
+    font-size: 12px;
+    background: rgba(218,119,86,0.08);
+    color: var(--orange);
+    border-radius: 3px;
+    padding: 1px 5px;
+  }
+
+  /* flow row */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 24px 0;
+  }
+
+  .flow-step {
+    background: var(--surf);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 18px;
+    text-align: center;
+  }
+
+  .flow-step .fl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .flow-step .fv { font-size: 14px; color: var(--text); font-weight: 600; }
+  .flow-arr { padding: 0 12px; color: var(--ghost); font-size: 16px; }
+
+  /* annotation row */
+  .ann-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 16px;
+    border-radius: 6px;
+    background: var(--surf);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .ann-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .ann-label { font-size: 12px; color: var(--sub); min-width: 80px; }
+  .ann-desc { font-size: 13px; color: var(--sub); }
+
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+<div class="hint"><kbd>&#8592;</kbd> <kbd>&#8594;</kbd> or <kbd>Space</kbd></div>
+
+<div class="deck" id="deck">
+
+  <!-- 01 · Title -->
+  <div class="slide active" data-slide="0">
+    <div class="inner">
+      <div class="eyebrow">A tool for thinking with AI</div>
+      <h1>Llosa</h1>
+      <p class="subtitle">
+        Branching conversations with hard context control —<br>
+        named for a writer who understood that every story<br>
+        can be told more than one way.
+      </p>
+    </div>
+  </div>
+
+  <!-- 02 · Why Llosa -->
+  <div class="slide" data-slide="1">
+    <div class="inner">
+      <div class="eyebrow">The name &amp; the problem</div>
+      <h2>Linear chat is a single-draft novel</h2>
+      <div class="cols cols-2" style="margin-top:8px; gap:36px; align-items:start;">
+        <div>
+          <p>Mario Vargas Llosa built his novels on <strong>narrative simultaneity</strong> — parallel threads that illuminate each other at the moment they converge. A single straight line is almost never the whole story.</p>
+          <p>Current chat tools work exactly like the single-draft novel: every exchange enters context <strong>unconditionally</strong>. A wrong premise in message 3 quietly corrupts everything after it. There is no margin, no revision, no parallel draft. There is only forward.</p>
+          <blockquote style="margin-top:14px;">
+            <p>"The novel is an expression of man's discontent with his lot."</p>
+            <cite>— Mario Vargas Llosa</cite>
+          </blockquote>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="card">
+            <div class="technique">Cajas chinas</div>
+            <p>Stories nested inside stories — each frame containing another. In Llosa: <strong>branching</strong>.</p>
+          </div>
+          <div class="card">
+            <div class="technique">Vasos comunicantes</div>
+            <p>Parallel threads that, when they touch, reshape each other retroactively. In Llosa: <strong>merge</strong>.</p>
+          </div>
+          <div class="card">
+            <div class="technique">El dato escondido</div>
+            <p>Withhold information, surface it at the right moment. In Llosa: <strong>block annotation</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 · The Tree -->
+  <div class="slide" data-slide="2">
+    <div class="inner">
+      <div class="eyebrow">The core idea</div>
+      <h2>Conversations as narrative trees</h2>
+      <div class="cols cols-2" style="margin-top:8px;">
+        <div>
+          <p>A <strong>Round</strong> is one (question, answer) pair — the atomic unit. Rounds form a tree. A <strong>Branch</strong> is a named line of inquiry that forks from any existing round, leaving the original thread intact.</p>
+          <p>The <strong>active path</strong> — the root-to-leaf trace you are currently on — is the only thing the model sees. Navigate the tree by clicking any node. The AI's context shifts instantly to that path.</p>
+          <p>You can hold every angle of a problem simultaneously without polluting any of them.</p>
+        </div>
+        <div>
+          <div class="card" style="font-size:13px; font-family: ui-monospace, monospace; line-height:2.2; color: var(--sub); padding:20px 24px;">
+            <div style="color:var(--orange); opacity:0.85;">&#9679; main</div>
+            <div style="padding-left:18px;">Q1 &#8212; A1</div>
+            <div style="padding-left:18px;">Q2 &#8212; A2</div>
+            <div style="padding-left:36px; color:var(--text); opacity:0.65;">&#8663; branch A</div>
+            <div style="padding-left:52px; color:var(--muted);">Q3a &#8212; A3a</div>
+            <div style="padding-left:52px; color:var(--muted);">Q4a &#8212; A4a &nbsp;&#10003; merged</div>
+            <div style="padding-left:18px;">Q3b &#8212; A3b <span style="color:var(--orange); font-size:11px; opacity:0.7;">&#8592; active</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 04 · Annotation & Commit -->
+  <div class="slide" data-slide="3">
+    <div class="inner">
+      <div class="eyebrow">El dato escondido</div>
+      <h2>Annotate, then commit</h2>
+      <div class="cols cols-2" style="margin-top:8px; gap:36px;">
+        <div>
+          <p>Every AI response is parsed into <strong>blocks</strong> — paragraphs and code fences. Before an exchange enters the permanent record, you annotate each block independently.</p>
+          <div style="margin: 14px 0 0;">
+            <div class="ann-row">
+              <div class="ann-dot" style="background:#4a7a4a;"></div>
+              <div class="ann-label" style="color:#7a9e78;">understood</div>
+              <div class="ann-desc">Enters context as-is.</div>
+            </div>
+            <div class="ann-row">
+              <div class="ann-dot" style="background:#7a6a30;"></div>
+              <div class="ann-label" style="color:#a89848;">reviewing</div>
+              <div class="ann-desc">Enters flagged — model knows it's unresolved.</div>
+            </div>
+            <div class="ann-row">
+              <div class="ann-dot" style="background:#7a3a38;"></div>
+              <div class="ann-label" style="color:#b88878;">disputed</div>
+              <div class="ann-desc">Enters with <code>[DISPUTED]</code> — model won't build on it.</div>
+            </div>
+            <div class="ann-row">
+              <div class="ann-dot" style="background:var(--ghost);"></div>
+              <div class="ann-label" style="color:var(--muted);">none</div>
+              <div class="ann-desc">Silently discarded. As if it was never said.</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p>Annotating triggers a <strong>commit</strong>: the round locks permanently. What you retained enters the AI's context; everything else is gone.</p>
+          <div style="display:flex; flex-direction:column; gap:0; margin:18px 0 0;">
+            <div class="flow-step" style="text-align:left; padding:10px 16px;">
+              <div class="fl">Response streams in</div>
+              <div class="fv">Draft</div>
+            </div>
+            <div style="padding:5px 18px; font-size:13px; color:var(--ghost);">&#8595;</div>
+            <div class="flow-step" style="text-align:left; padding:10px 16px;">
+              <div class="fl">Click each block</div>
+              <div class="fv">Annotate</div>
+            </div>
+            <div style="padding:5px 18px; font-size:13px; color:var(--ghost);">&#8595;</div>
+            <div class="flow-step" style="text-align:left; padding:10px 16px;">
+              <div class="fl">Send next message</div>
+              <div class="fv">Committed — locked</div>
+            </div>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-top:12px;">The model is never deceived about the state of its own knowledge.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 05 · Merge -->
+  <div class="slide" data-slide="4">
+    <div class="inner">
+      <div class="eyebrow">Vasos comunicantes</div>
+      <h2>When parallel threads touch</h2>
+      <div class="cols cols-2" style="margin-top:8px;">
+        <div>
+          <p>A branch that has reached its conclusion can be merged back into any earlier node in the tree. The merge carries its annotated knowledge forward — verified claims, disputed blocks, re-evaluated assumptions — into the target's context.</p>
+          <p>After a merge, the target's committed blocks <strong>unlock for re-annotation</strong>. The model learns, in plain language, what changed and why. Two threads that began separately have become one.</p>
+          <p style="font-size:14px; color:var(--muted);">Uncertainty, dispute, and revision are all first-class signals — the model is never deceived about what you actually believe.</p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="technique">Real merge</div>
+            <p>Source has annotations. A dashed arc appears in the tree. The target's context expands. Status changes surface verbatim: <em>"Re-evaluated via merge: understood &#8594; disputed."</em></p>
+          </div>
+          <div class="card">
+            <div class="technique">Empty merge</div>
+            <p>Source is a pure verification pass — no disputes. The branch is deleted. The target receives a quiet note: <em>"User verified via branch (no disputes): '&#8230;'"</em></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 06 · Development workflow -->
+  <div class="slide" data-slide="5">
+    <div class="inner">
+      <div class="eyebrow">Development workflow</div>
+      <h2>Building Llosa with Llosa's tools</h2>
+      <div class="cols cols-2" style="margin-top:8px; gap:36px; align-items:start;">
+        <div>
+          <p>The entire project was built inside <strong>Ghostty</strong> — a GPU-accelerated, native terminal — without ever opening an IDE. The development loop ran entirely in the command line.</p>
+          <p><strong>Claude Code</strong> (Anthropic's agentic CLI) handled all file operations: reading and writing TypeScript, resolving type errors, iterating on component logic, restructuring state. It operates directly in the working directory — no intermediary, no copy-paste.</p>
+          <p>A <strong>Playwright MCP server</strong> connected Claude Code to a live Chrome instance. The agent could take screenshots, inspect the running UI, and verify visual changes — closing the loop between writing code and seeing its effect, without switching context.</p>
+          <p style="color:var(--muted); font-size:14px; margin:0;">A full color system redesign — rejected twice, accepted on the third iteration — happened in a single session, measured in minutes.</p>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="card">
+            <div class="card-label">Terminal</div>
+            <h3>Ghostty</h3>
+            <p>The only UI. GPU-accelerated, native Mac rendering. Every command, every diff, every log — here.</p>
+          </div>
+          <div class="card">
+            <div class="card-label">Agent</div>
+            <h3>Claude Code</h3>
+            <p>Reads files, writes diffs, runs the TypeScript compiler, iterates on errors. The agent is the IDE.</p>
+          </div>
+          <div class="card">
+            <div class="card-label">MCP · Browser</div>
+            <h3>Playwright for Chrome</h3>
+            <p>Model Context Protocol server. Claude Code sees a live screenshot of the running app and iterates visually, not just syntactically.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 07 · Roadmap -->
+  <div class="slide" data-slide="6">
+    <div class="inner">
+      <div class="eyebrow">Roadmap</div>
+      <h2>Where it goes next</h2>
+      <div class="cols cols-2" style="margin-top:8px; gap:28px;">
+        <div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-label">Terminal-native version</div>
+            <h3>Llosa in the command line</h3>
+            <p>A full TUI built around Vim modal editing. Normal mode for tree navigation and block annotation; insert mode for composing. The conversation never requires a mouse.</p>
+          </div>
+          <div class="card">
+            <div class="card-label">Keybinding design</div>
+            <h3>Vim semantics map naturally</h3>
+            <p><code>j</code>/<code>k</code> to move between rounds, <code>gb</code> to branch, <code>gc</code> to commit, <code>gm</code> to begin a merge — the grammar of text editing applied to the grammar of thought.</p>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-label">Observation</div>
+            <h3>The sidebar is already a node tree</h3>
+            <p>The conversation tree panel is structurally identical to <strong>nvim-tree</strong> / <strong>neo-tree</strong> — a focusable side pane, navigable tree, context actions on the selected node. The TUI version is a natural extension.</p>
+          </div>
+          <div class="card">
+            <div class="card-label">End state</div>
+            <h3>Neovim plugin</h3>
+            <p>The tree in a split, block annotation in a floating window, model output streaming into a buffer — without ever leaving the editor.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 08 · Summary -->
+  <div class="slide" data-slide="7">
+    <div class="inner">
+      <div class="eyebrow">Summary</div>
+      <h2>What Llosa makes possible</h2>
+      <ul class="pts" style="margin-top:4px;">
+        <li><span class="dot"></span><strong>Surgical context curation.</strong> Keep exactly the blocks that matter. Discard the noise. Flag the uncertain. The model only sees what you have deliberately chosen to show it.</li>
+        <li><span class="dot"></span><strong>Non-destructive exploration.</strong> Branch freely from any point. Explore alternatives without touching the main thread. Merge back when ready — or don't.</li>
+        <li><span class="dot"></span><strong>Communicating vessels.</strong> Parallel threads can verify, challenge, or revise each other. The merge carries knowledge across — including the knowledge that something was disputed.</li>
+        <li><span class="dot"></span><strong>Built in the terminal.</strong> Ghostty + Claude Code + Playwright MCP. No IDE, no switching context. The agent writes the code and sees the result.</li>
+      </ul>
+      <hr>
+      <p style="font-size:15px; color:var(--muted); margin:0;">Llosa said the novel is the art of lying in order to tell a deeper truth. This tool is the opposite: it is the art of being ruthlessly precise about what you actually believe — so the model can meet you there.</p>
+    </div>
+  </div>
+
+</div>
+
+<nav class="nav">
+  <button id="prev" disabled>&#8592; Prev</button>
+  <span class="counter" id="counter">1 / 8</span>
+  <button id="next">Next &#8594;</button>
+</nav>
+
+<script>
+  const slides = document.querySelectorAll('.slide')
+  const total = slides.length
+  let current = 0
+
+  const progress = document.getElementById('progress')
+  const counter  = document.getElementById('counter')
+  const prevBtn  = document.getElementById('prev')
+  const nextBtn  = document.getElementById('next')
+
+  function goTo(n) {
+    if (n < 0 || n >= total) return
+    const old = slides[current]
+    old.classList.add('exit')
+    old.classList.remove('active')
+    setTimeout(() => old.classList.remove('exit'), 280)
+
+    current = n
+    slides[current].classList.add('active')
+    slides[current].classList.remove('exit')
+
+    counter.textContent = `${current + 1} / ${total}`
+    progress.style.width = `${((current + 1) / total) * 100}%`
+    prevBtn.disabled = current === 0
+    nextBtn.disabled = current === total - 1
+  }
+
+  prevBtn.addEventListener('click', () => goTo(current - 1))
+  nextBtn.addEventListener('click', () => goTo(current + 1))
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ')  { e.preventDefault(); goTo(current + 1) }
+    if (e.key === 'ArrowLeft')                     { e.preventDefault(); goTo(current - 1) }
+  })
+
+  progress.style.width = `${(1 / total) * 100}%`
+</script>
+</body>
+</html>
