@@ -1,6 +1,6 @@
-# Llosa
+# Context organizer
 
-A branching chat interface with hard context control, named for Mario Vargas Llosa — a writer who understood that a single straight line is almost never the whole story.
+A branching chat interface with hard context control, inspired by Mario Vargas Llosa — a writer who understood that a single straight line is almost never the whole story.
 
 ## What it does
 
@@ -23,8 +23,8 @@ Standard chat tools feed every exchange into context unconditionally. Llosa give
 ## Setup
 
 ```bash
-git clone https://github.com/wta2001/Llosa.git
-cd Llosa
+git clone https://github.com/tadorna-ferruginea/context-organizer.git
+cd context-organizer
 npm install
 cp .env.example .env
 # add your Anthropic API key to .env
